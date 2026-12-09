@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reverse CTS Maker</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./script.js"></script>
+</head>
+<body>
+<main>
+  <header><h1>Reverse CTS Maker</h1><p>플라즈마 조건에서 톰슨 산란 스펙트럼 이미지를 합성합니다.</p></header>
+  <form id="settings">
+    <div class="controls">
+      <label>이미지 높이 (px)<input id="height" type="number" min="1" max="4096" value="128" required></label>
+      <label>속도 분포에 의한 폭 (px)<input id="width" type="number" min="0" max="1024" value="0" required></label>
+      <label class="check"><input id="notch" type="checkbox"> 노치 영역 차단 (X 475–485)</label>
+    </div>
+    <p>Y 시작 행은 포함하고 끝 행은 제외합니다. 지정하지 않은 행은 검은색으로 표시됩니다.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Y 시작</th><th>Y 끝</th><th>드리프트 (km/s)</th><th>nₑ (m⁻³)</th><th>Tₑ (eV)</th><th>Z</th><th>피크 밝기</th><th><span class="sr">행 삭제</span></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <div class="actions"><button type="button" id="add">구간 추가</button><button type="submit" id="generate">이미지 합성</button></div>
+    <p id="status" role="status"></p>
+  </form>
+  <section aria-labelledby="preview-title">
+    <div class="bar"><h2 id="preview-title">검출기 이미지</h2>
+      <div class="actions"><button id="png" type="button" disabled>PNG 저장</button><button id="jpg" type="button" disabled>JPG 저장</button></div>
+    </div>
+    <p id="axes">X · 파장 픽셀 (1024 px)　 Y · 공간 위치 (위에서 아래)</p>
+    <canvas id="preview" width="1024" height="128" role="img" aria-label="합성한 톰슨 산란 검출기 이미지"></canvas>
+  </section>
+</main>
+</body>
+</html>
