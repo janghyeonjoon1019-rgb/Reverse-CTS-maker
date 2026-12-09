@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Reverse CTS Maker</title>
-  <link rel="stylesheet" href="./style.css">
-  <script type="module" src="./script.js"></script>
+  <link rel="stylesheet" href="./style.css?v=preview-2">
+  <script type="module" src="./script.js?v=preview-2"></script>
 </head>
 <body>
 <main>
@@ -30,7 +30,9 @@
     </div>
     <p id="axes">X is wavelength pixel. Y is spatial position, increasing downward.</p>
     <p>Scroll over the image to zoom, drag to pan, or click a pixel to inspect its spectrum.</p>
-    <canvas id="preview" width="1024" height="1024" role="img" aria-label="Synthesized Thomson scattering detector image"></canvas>
+    <div class="detector-viewport">
+      <canvas id="preview" width="1024" height="1024" role="img" aria-label="Synthesized Thomson scattering detector image"></canvas>
+    </div>
   </section>
   <section aria-labelledby="spectrum-title">
     <h2 id="spectrum-title">Pixel spectrum</h2>

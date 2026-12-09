@@ -2,6 +2,8 @@
 
 Synthesize Sn-119 Thomson scattering detector images from drift velocity, electron density, and electron temperature. The default output is 1024 × 1024 pixels. A Pyodide web worker runs the model in the browser and uses the CDN and PyPI to load scientific packages on the first run.
 
+The page opens with an interactive example calculated from the default inputs.
+
 1. Set the image height and add spatial intervals with a Y start and end, drift velocity (km/s), electron density (m⁻³), and electron temperature (eV).
 2. Select **Generate image** to compute the interpolated Z and peak brightness for each interval.
 3. Scroll over the image to zoom around the cursor. Drag to pan. Click a pixel to see its Y row's normalized spectrum and its plasma conditions. The marker on the plot shows the selected X column.

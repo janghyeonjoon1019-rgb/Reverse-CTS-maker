@@ -1,4 +1,4 @@
-import {DetectorViewer, drawSpectrum} from './viewer.js';
+import {DetectorViewer, drawSpectrum} from './viewer.js?v=preview-2';
 
 const byId = id => document.getElementById(id);
 const form = byId('settings');
@@ -43,6 +43,7 @@ const fields = [
 ];
 let worker;
 let busy = false;
+let showInitialExample = true;
 
 function addRow(values) {
   const row = body.insertRow();
@@ -70,6 +71,7 @@ function addRow(values) {
 }
 
 function invalidate() {
+  showInitialExample = false;
   for (const row of body.rows) {
     row.cells[5].textContent = '—';
     row.cells[6].textContent = '—';
@@ -97,7 +99,7 @@ function reportError(message) {
   toggleBusy(false);
 }
 
-function render({pixels, details: regions}, height) {
+function render({pixels, details: regions}, height, label = 'Image ready') {
   raster = document.createElement('canvas');
   raster.width = 1024;
   raster.height = height;
@@ -119,7 +121,7 @@ function render({pixels, details: regions}, height) {
   });
   byId('png').disabled = false;
   byId('jpg').disabled = false;
-  status.textContent = `Image ready · 1024 × ${height} px`;
+  status.textContent = `${label} · 1024 × ${height} px`;
   toggleBusy(false);
 }
 
@@ -186,3 +188,25 @@ for (const [id, mime] of [['png', 'image/png'], ['jpg', 'image/jpeg']]) {
 
 addRow({start: 0, end: 512, velocity: 0, ne: 2e23, te: 20});
 addRow({start: 512, end: 1024, velocity: 8, ne: 1e23, te: 28});
+
+async function loadExample() {
+  try {
+    const response = await fetch(new URL('./example.json?v=preview-2', import.meta.url));
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const {height, details} = await response.json();
+    if (!showInitialExample) return;
+
+    const pixels = new Uint8Array(1024 * height);
+    for (const {start, end, gray} of details) {
+      for (let row = start; row < end; row++) pixels.set(gray, row * 1024);
+    }
+    render({pixels, details}, height, 'Example ready');
+  } catch (error) {
+    if (showInitialExample) {
+      status.textContent = `Could not load the example (${error.message}). Select Generate image to calculate a preview.`;
+    }
+  }
+}
+
+status.textContent = 'Loading the example image…';
+loadExample();
