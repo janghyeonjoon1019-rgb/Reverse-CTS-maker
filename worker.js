@@ -8,7 +8,7 @@ async function initialize() {
   await py.runPythonAsync(`import micropip
 await micropip.install(['xarray==2025.1.2', 'plasmapy==2025.8.0', 'lmfit==1.3.4'])`);
   await Promise.all(['analysis.py', 'synthesis.py'].map(async name => {
-    const response = await fetch(name);
+    const response = await fetch(`${name}${self.location.search}`);
     if (!response.ok) throw new Error(`${name}: HTTP ${response.status}`);
     py.FS.writeFile(name, await response.text());
   }));

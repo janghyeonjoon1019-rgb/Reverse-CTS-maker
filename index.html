@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Reverse CTS Maker</title>
-  <link rel="stylesheet" href="./style.css?v=preview-2">
-  <script type="module" src="./script.js?v=preview-2"></script>
+  <link rel="stylesheet" href="./style.css?v=calibration-1">
+  <script type="module" src="./script.js?v=calibration-1"></script>
 </head>
 <body>
 <main>
@@ -13,10 +13,12 @@
   <form id="settings">
     <div class="controls">
       <label>Image height (px)<input id="height" type="number" min="1" max="4096" value="1024" required></label>
-      <label>Velocity broadening (px)<input id="width" type="number" min="0" max="1024" value="0" required></label>
+      <label>Instrument FWHM (px)<input id="instrument-fwhm" type="number" step="any" min="0" value="8" required></label>
+      <label>Wavelength dispersion (pm/px)<input id="dispersion-pm" type="number" step="any" min="0" value="2.266" required></label>
       <label class="check"><input id="notch" type="checkbox"> Mask notch (X 475–485)</label>
     </div>
     <p>Y ranges include the start row and exclude the end row. Unassigned rows are black.</p>
+    <p>Velocity broadening is estimated from drift differences between adjoining Y intervals.</p>
     <div class="scroll"><table>
       <thead><tr><th>Y start</th><th>Y end</th><th>Drift (km/s)</th><th>nₑ (m⁻³)</th><th>Tₑ (eV)</th><th>Z</th><th>Peak brightness</th><th><span class="sr">Remove interval</span></th></tr></thead>
       <tbody id="rows"></tbody>
@@ -42,6 +44,7 @@
       <div><dt>Electron temperature Tₑ</dt><dd id="pixel-te"></dd></div>
       <div><dt>Mean charge Z</dt><dd id="pixel-z"></dd></div>
       <div><dt>Drift velocity v<sub>d</sub></dt><dd id="pixel-vd"></dd></div>
+      <div><dt>Velocity broadening</dt><dd id="pixel-width"></dd></div>
     </dl>
     <canvas id="spectrum" role="img" aria-label="Normalized spectrum for the selected detector row" hidden></canvas>
   </section>

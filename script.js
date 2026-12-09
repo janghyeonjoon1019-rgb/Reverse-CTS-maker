@@ -1,4 +1,4 @@
-import {DetectorViewer, drawSpectrum} from './viewer.js?v=preview-2';
+import {DetectorViewer, drawSpectrum} from './viewer.js?v=calibration-1';
 
 const byId = id => document.getElementById(id);
 const form = byId('settings');
@@ -11,7 +11,7 @@ let selectedSpectrum;
 
 new ResizeObserver(() => {
   if (selectedSpectrum && !spectrumCanvas.hidden) {
-    drawSpectrum(spectrumCanvas, selectedSpectrum.values, selectedSpectrum.column);
+    drawSpectrum(spectrumCanvas, selectedSpectrum.region, selectedSpectrum.column);
   }
 }).observe(spectrumCanvas);
 
@@ -28,8 +28,11 @@ function inspect(column, row) {
   byId('pixel-te').textContent = `${region.te} eV`;
   byId('pixel-z').textContent = formatCharge(region.z, region.model_z);
   byId('pixel-vd').textContent = `${region.velocity} km/s`;
-  selectedSpectrum = {values: region.spectrum, column};
-  drawSpectrum(spectrumCanvas, region.spectrum, column);
+  byId('pixel-width').textContent = `${region.velocity_width.toFixed(2)} px`;
+  const wavelength = region.wavelength_start + column * region.wavelength_step;
+  byId('pixel-info').textContent = `${selection} · ${wavelength.toFixed(4)} nm`;
+  selectedSpectrum = {region, column};
+  drawSpectrum(spectrumCanvas, region, column);
 }
 
 function formatCharge(z, modelZ) {
@@ -150,7 +153,13 @@ form.addEventListener('submit', event => {
     return;
   }
   try {
-    worker ??= new Worker(new URL('./worker.js', import.meta.url));
+    const instrument_fwhm = byId('instrument-fwhm').valueAsNumber;
+    const dispersion_pm = byId('dispersion-pm').valueAsNumber;
+    if (!(instrument_fwhm > 0 && dispersion_pm > 0)) {
+      reportError('Instrument FWHM and wavelength dispersion must be greater than zero.');
+      return;
+    }
+    worker ??= new Worker(new URL('./worker.js?v=calibration-1', import.meta.url));
     worker.onmessage = ({data}) => {
       if (data.type === 'error') reportError(data.message);
       if (data.type === 'progress') status.textContent = `Calculating spectra · ${data.done}/${data.total}`;
@@ -161,7 +170,7 @@ form.addEventListener('submit', event => {
       worker = null;
       reportError(event.message || 'Could not start the calculation worker.');
     };
-    const payload = {rows, height, width: Number(byId('width').value), mask_notch: byId('notch').checked};
+    const payload = {rows, height, instrument_fwhm, dispersion_pm, mask_notch: byId('notch').checked};
     toggleBusy(true);
     status.textContent = 'Preparing the calculation. The first run may take a few minutes to load the scientific packages.';
     worker.postMessage(payload);
@@ -191,7 +200,7 @@ addRow({start: 512, end: 1024, velocity: 8, ne: 1e23, te: 28});
 
 async function loadExample() {
   try {
-    const response = await fetch(new URL('./example.json?v=preview-2', import.meta.url));
+    const response = await fetch(new URL('./example.json?v=calibration-1', import.meta.url));
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const {height, details} = await response.json();
     if (!showInitialExample) return;

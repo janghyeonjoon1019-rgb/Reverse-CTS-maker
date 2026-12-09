@@ -135,7 +135,7 @@ export class DetectorViewer {
   }
 }
 
-export function drawSpectrum(canvas, spectrum, column) {
+export function drawSpectrum(canvas, {spectrum, wavelength_start, wavelength_step}, column) {
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
   const dpr = window.devicePixelRatio || 1;
@@ -161,8 +161,12 @@ export function drawSpectrum(canvas, spectrum, column) {
     ctx.fillText(tick, left - 6, y(tick) + 4);
   }
   ctx.textAlign = 'center';
-  for (const tick of [0, 256, 512, 768, 1023]) ctx.fillText(tick, x(tick), bottom + 17);
-  ctx.fillText('Wavelength pixel (X)', (left + right) / 2, height - 8);
+  const ticks = width < 460 ? [0, 512, 1023] : [0, 256, 512, 768, 1023];
+  const decimals = Math.max(3, Math.min(9, Math.ceil(-Math.log10(wavelength_step * 256))));
+  for (const tick of ticks) {
+    ctx.fillText((wavelength_start + tick * wavelength_step).toFixed(decimals), x(tick), bottom + 17);
+  }
+  ctx.fillText('Wavelength (nm)', (left + right) / 2, height - 8);
   ctx.textAlign = 'left';
   ctx.fillText('Normalized intensity', left, top - 8);
   ctx.strokeStyle = '#79dbe1';
