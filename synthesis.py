@@ -27,8 +27,11 @@ def synthesize(rows, height, width, mask_notch, progress=lambda *_: None):
         if peak <= 0:
             raise ValueError(f"Y={row['start']}: no spectrum outside the notch")
         fraction = ne / max_density
-        gray = np.rint(np.clip(spectrum / peak, 0, 1) * fraction * 255)
+        normalized = np.clip(spectrum / peak, 0, 1)
+        gray = np.rint(normalized * fraction * 255)
         pixels[row['start']:row['end']] = gray.astype(np.uint8)
-        results.append(dict(z=charge, model_z=max(1, charge), brightness=100*fraction))
+        results.append(dict(start=row['start'], end=row['end'], ne=ne, te=te,
+                            velocity=row['velocity'], z=charge, model_z=max(1, charge),
+                            brightness=100*fraction, spectrum=normalized.tolist()))
         progress(index + 1, len(rows))
     return pixels.reshape(-1), results

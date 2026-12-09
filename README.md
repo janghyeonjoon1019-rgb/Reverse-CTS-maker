@@ -1,13 +1,14 @@
 # Reverse CTS Maker
 
-드리프트 속도, 전자 밀도, 전자 온도에서 Sn-119 톰슨 산란 검출기 이미지를 합성합니다. 웹 워커의 Pyodide에서 계산하며 첫 실행에는 CDN과 PyPI 연결이 필요합니다.
+Synthesize Sn-119 Thomson scattering detector images from drift velocity, electron density, and electron temperature. The default output is 1024 × 1024 pixels. A Pyodide web worker runs the model in the browser and uses the CDN and PyPI to load scientific packages on the first run.
 
-1. 이미지 높이와 각 공간 구간의 Y 시작·끝, 드리프트(km/s), 전자 밀도(m⁻³), 전자 온도(eV)를 입력합니다.
-2. **이미지 합성**을 눌러 보간된 Z와 구간별 피크 밝기를 확인합니다.
-3. **PNG 저장** 또는 **JPG 저장**으로 1024 × 높이 픽셀의 회색조 이미지를 내려받습니다. 픽셀 밝기를 그대로 보존하려면 PNG를 사용합니다.
+1. Set the image height and add spatial intervals with a Y start and end, drift velocity (km/s), electron density (m⁻³), and electron temperature (eV).
+2. Select **Generate image** to compute the interpolated Z and peak brightness for each interval.
+3. Scroll over the image to zoom around the cursor. Drag to pan. Click a pixel to see its Y row's normalized spectrum and its plasma conditions. The marker on the plot shows the selected X column.
+4. Select **Save PNG** or **Save JPG** to download the full-resolution image. Use PNG to preserve exact pixel values.
 
-X는 파장 픽셀이며 Y는 위에서 아래로 증가합니다. 구간의 끝은 제외하고, 지정하지 않은 행은 검은색입니다. 각 스펙트럼의 피크를 1로 정규화한 뒤 전자 밀도를 전체 최대 밀도로 나눈 비율을 곱해 8비트 밝기로 변환합니다. 노치를 선택하면 X 475–485를 차단한 뒤 남은 스펙트럼의 피크를 정규화합니다.
+X is the wavelength pixel. Y increases downward. The start of each interval is included and the end is excluded. Unassigned rows appear black. Each spectrum is normalized to unit peak, scaled by its density divided by the maximum input density, and converted to 8-bit grayscale. If notch masking is enabled, columns 475–485 are zeroed before peak normalization.
 
-스펙트럼과 Z 계산은 [CTS_Signal_Analysis](https://github.com/janghyeonjoon1019-rgb/CTS_Signal_Analysis)의 `analysis.py`를 사용합니다. 원본의 피팅과 같이 Ti = Te를 적용하고, 원본의 속도 환산식을 역으로 적용해 스펙트럼 중심 픽셀을 이동합니다. Z 보간 입력은 원본과 같이 밀도 10²²–10²⁷ m⁻³, 온도 1–100 eV로 제한되며 스펙트럼 모델에는 Z의 최솟값 1을 적용합니다.
+The spectrum and Z calculations reuse `analysis.py` from [CTS_Signal_Analysis](https://github.com/janghyeonjoon1019-rgb/CTS_Signal_Analysis). The model sets ion temperature equal to electron temperature and inverts the original velocity conversion to shift the spectrum center. The Z interpolation clamps its inputs to 10²²–10²⁷ m⁻³ and 1–100 eV, and the spectrum model uses a minimum charge of 1.
 
-로컬에서 `python -m http.server 8000`을 실행해 테스트할 수 있습니다. GitHub Pages에서는 Settings → Pages → Deploy from a branch → main → /(root)를 선택합니다.
+To test locally, run `python -m http.server 8000` from the repository root. For GitHub Pages, select **Settings → Pages → Deploy from a branch → main → /(root)**.

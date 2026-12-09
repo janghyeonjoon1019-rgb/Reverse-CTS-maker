@@ -1,12 +1,45 @@
+import {DetectorViewer, drawSpectrum} from './viewer.js';
+
 const byId = id => document.getElementById(id);
 const form = byId('settings');
 const body = byId('rows');
-const canvas = byId('preview');
+const spectrumCanvas = byId('spectrum');
+const viewer = new DetectorViewer(byId('preview'), inspect);
+let raster;
+let details = [];
+let selectedSpectrum;
+
+new ResizeObserver(() => {
+  if (selectedSpectrum && !spectrumCanvas.hidden) {
+    drawSpectrum(spectrumCanvas, selectedSpectrum.values, selectedSpectrum.column);
+  }
+}).observe(spectrumCanvas);
+
+function inspect(column, row) {
+  const region = details.find(({start, end}) => row >= start && row < end);
+  const selection = `X ${column}, Y ${row}`;
+  byId('pixel-info').textContent = region ? selection : `${selection} · No plasma conditions assigned to this row.`;
+  byId('pixel-details').hidden = !region;
+  spectrumCanvas.hidden = !region;
+  selectedSpectrum = undefined;
+  if (!region) return;
+
+  byId('pixel-ne').textContent = `${region.ne.toExponential(4)} m⁻³`;
+  byId('pixel-te').textContent = `${region.te} eV`;
+  byId('pixel-z').textContent = formatCharge(region.z, region.model_z);
+  byId('pixel-vd').textContent = `${region.velocity} km/s`;
+  selectedSpectrum = {values: region.spectrum, column};
+  drawSpectrum(spectrumCanvas, region.spectrum, column);
+}
+
+function formatCharge(z, modelZ) {
+  return modelZ === z ? z.toFixed(3) : `${z.toFixed(3)} (model uses 1)`;
+}
 const status = byId('status');
 const fields = [
-  ['start', 'Y 시작', '1', 0], ['end', 'Y 끝', '1', 1],
-  ['velocity', '드리프트 (km/s)', 'any'], ['ne', '전자 밀도 (m⁻³)', 'any', 0],
-  ['te', '전자 온도 (eV)', 'any', 0],
+  ['start', 'Y start', '1', 0], ['end', 'Y end', '1', 1],
+  ['velocity', 'Drift velocity (km/s)', 'any'], ['ne', 'Electron density (m⁻³)', 'any', 0],
+  ['te', 'Electron temperature (eV)', 'any', 0],
 ];
 let worker;
 let busy = false;
@@ -28,7 +61,7 @@ function addRow(values) {
   row.insertCell().textContent = '—';
   const remove = document.createElement('button');
   remove.type = 'button';
-  remove.textContent = '삭제';
+  remove.textContent = 'Remove';
   remove.addEventListener('click', () => {
     row.remove();
     invalidate();
@@ -43,7 +76,14 @@ function invalidate() {
   }
   byId('png').disabled = true;
   byId('jpg').disabled = true;
-  canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+  byId('reset-view').disabled = true;
+  viewer.setImage(null);
+  raster = undefined;
+  details = [];
+  selectedSpectrum = undefined;
+  byId('pixel-info').textContent = 'Click a pixel in the detector image.';
+  byId('pixel-details').hidden = true;
+  spectrumCanvas.hidden = true;
   status.textContent = '';
 }
 
@@ -57,10 +97,12 @@ function reportError(message) {
   toggleBusy(false);
 }
 
-function render({pixels, details}, height) {
-  canvas.height = height;
-  const context = canvas.getContext('2d');
-  const image = context.createImageData(canvas.width, height);
+function render({pixels, details: regions}, height) {
+  raster = document.createElement('canvas');
+  raster.width = 1024;
+  raster.height = height;
+  const context = raster.getContext('2d');
+  const image = context.createImageData(raster.width, height);
   for (let i = 0, offset = 0; i < pixels.length; i++, offset += 4) {
     image.data[offset] = pixels[i];
     image.data[offset + 1] = pixels[i];
@@ -68,16 +110,20 @@ function render({pixels, details}, height) {
     image.data[offset + 3] = 255;
   }
   context.putImageData(image, 0, 0);
+  details = regions;
+  viewer.setImage(raster);
+  byId('reset-view').disabled = false;
   details.forEach(({z, model_z, brightness}, index) => {
-    body.rows[index].cells[5].textContent = model_z === z ? z.toFixed(3) : `${z.toFixed(3)} (모델 1)`;
+    body.rows[index].cells[5].textContent = formatCharge(z, model_z);
     body.rows[index].cells[6].textContent = `${brightness.toFixed(2)}%`;
   });
   byId('png').disabled = false;
   byId('jpg').disabled = false;
-  status.textContent = `합성 완료 · 1024 × ${height} px`;
+  status.textContent = `Image ready · 1024 × ${height} px`;
   toggleBusy(false);
 }
 
+byId('reset-view').addEventListener('click', () => viewer.reset());
 form.addEventListener('input', invalidate);
 byId('add').addEventListener('click', () => {
   const end = Number(body.lastElementChild?.querySelector('[name=end]').value ?? 0);
@@ -98,24 +144,24 @@ form.addEventListener('submit', event => {
   if (!rows.length || ordered.some((row, index) =>
     !Object.values(row).every(Number.isFinite) || row.ne <= 0 || row.te <= 0 ||
     row.start >= row.end || row.end > height || row.start < (ordered[index - 1]?.end ?? 0))) {
-    reportError('서로 겹치지 않는 Y 구간을 이미지 높이 안에 지정하고, 양수인 전자 밀도와 온도를 입력하세요.');
+    reportError('Enter non-overlapping Y intervals within the image height and positive electron densities and temperatures.');
     return;
   }
   try {
     worker ??= new Worker(new URL('./worker.js', import.meta.url));
     worker.onmessage = ({data}) => {
       if (data.type === 'error') reportError(data.message);
-      if (data.type === 'progress') status.textContent = `스펙트럼 계산 중 · ${data.done}/${data.total}`;
+      if (data.type === 'progress') status.textContent = `Calculating spectra · ${data.done}/${data.total}`;
       if (data.type === 'result') render(data, height);
     };
     worker.onerror = event => {
       worker.terminate();
       worker = null;
-      reportError(event.message || '계산 환경을 시작할 수 없습니다.');
+      reportError(event.message || 'Could not start the calculation worker.');
     };
     const payload = {rows, height, width: Number(byId('width').value), mask_notch: byId('notch').checked};
     toggleBusy(true);
-    status.textContent = '계산 중입니다. 첫 실행은 과학 패키지를 불러오는 데 시간이 걸릴 수 있습니다.';
+    status.textContent = 'Preparing the calculation. The first run may take a few minutes to load the scientific packages.';
     worker.postMessage(payload);
   } catch (error) {
     reportError(error.message);
@@ -124,9 +170,9 @@ form.addEventListener('submit', event => {
 
 for (const [id, mime] of [['png', 'image/png'], ['jpg', 'image/jpeg']]) {
   byId(id).addEventListener('click', () => {
-    canvas.toBlob(blob => {
+    raster.toBlob(blob => {
       if (!blob) {
-        status.textContent = '이미지를 저장할 수 없습니다.';
+        status.textContent = 'Could not save the image.';
         return;
       }
       const link = document.createElement('a');
@@ -138,5 +184,5 @@ for (const [id, mime] of [['png', 'image/png'], ['jpg', 'image/jpeg']]) {
   });
 }
 
-addRow({start: 0, end: 64, velocity: 0, ne: 2e23, te: 20});
-addRow({start: 64, end: 128, velocity: 8, ne: 1e23, te: 28});
+addRow({start: 0, end: 512, velocity: 0, ne: 2e23, te: 20});
+addRow({start: 512, end: 1024, velocity: 8, ne: 1e23, te: 28});
